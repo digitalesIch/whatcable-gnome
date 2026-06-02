@@ -14,7 +14,7 @@ The extension reads `/sys/bus/usb/devices/`, `/sys/class/typec/`, and `/sys/clas
 
 ## Quickstart
 
-The extension is self-contained — no separate CLI or native binary required. It targets GNOME Shell 45+.
+The extension is self-contained — no separate CLI or native binary required. It targets GNOME Shell 45-50.
 
 ```bash
 cd gnome-extension
@@ -41,7 +41,14 @@ gnome-extensions install --force whatcable@bjuergens.github.io.shell-extension.z
 
 ### Quick local test
 
-Rebuild + reinstall + start a nested GNOME Shell window with the new version:
+Rebuild + reinstall + start a development GNOME Shell session with the new version:
+
+```bash
+cd gnome-extension && make install && cd .. && \
+dbus-run-session gnome-shell --devkit --wayland
+```
+
+On GNOME Shell 45-48, nested mode is still available:
 
 ```bash
 cd gnome-extension && make install && cd .. && \

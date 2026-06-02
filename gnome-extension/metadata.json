@@ -2,7 +2,7 @@
     "uuid": "whatcable@bjuergens.github.io",
     "name": "WhatCable",
     "description": "Shows what each USB cable and device can do. Lists every USB device with speed, power, and USB-C cable / Power Delivery details, read directly from sysfs. Port of WhatCable (macOS) by Darryl Morley.",
-    "shell-version": ["45", "46", "47", "48"],
+    "shell-version": ["45", "46", "47", "48", "49", "50"],
     "url": "https://github.com/bjuergens/whatcable-gnome",
     "settings-schema": "org.gnome.shell.extensions.whatcable",
     "version": 1
