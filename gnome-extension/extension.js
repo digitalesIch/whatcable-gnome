@@ -97,7 +97,7 @@ function detailLines(group, skipKeys = []) {
 
 const WhatCableDetailCardItem = GObject.registerClass(
 class WhatCableDetailCardItem extends PopupMenu.PopupBaseMenuItem {
-    _init(cardStyleClass, accessibleName) {
+    _init(accessibleName) {
         super._init({
             reactive: false,
             activate: false,
@@ -116,7 +116,7 @@ class WhatCableDetailCardItem extends PopupMenu.PopupBaseMenuItem {
             x_expand: true,
             accessible_role: Atk.Role.PANEL,
             accessible_name: accessibleName,
-            style_class: `whatcable-detail-card ${cardStyleClass}`,
+            style_class: 'whatcable-detail-card',
         });
         this.add_child(this.card);
     }
@@ -153,7 +153,7 @@ async function readBuildTime(extensionPath, cancellable) {
 const WhatCableIndicator = GObject.registerClass(
 class WhatCableIndicator extends PanelMenu.Button {
     _init(extensionPath, settings) {
-        super._init(0.0, 'WhatCable');
+        super._init(0.5, 'WhatCable');
         this._disposed = false;
         this._inFlight = false;
         this._iconInFlight = false;
@@ -161,7 +161,6 @@ class WhatCableIndicator extends PanelMenu.Button {
         this._buildTime = null;
         this._lastRefreshTime = null;
         this._settings = settings;
-        this._interfaceSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._settingsChangedIds = [];
         this._lastDevices = null;
         this._iconTimerId = 0;
@@ -374,12 +373,6 @@ class WhatCableIndicator extends PanelMenu.Button {
             this._showDevices(this._lastDevices);
     }
 
-    _isDarkMode() {
-        const colorScheme = this._interfaceSettings.get_string('color-scheme');
-        const gtkTheme = this._interfaceSettings.get_string('gtk-theme').toLowerCase();
-        return colorScheme === 'prefer-dark' || gtkTheme.includes('dark');
-    }
-
     _showDevices(devices) {
         this._lastDevices = devices;
 
@@ -464,9 +457,7 @@ class WhatCableIndicator extends PanelMenu.Button {
     }
 
     _buildDeviceCard(dev, pdos, featuredIdx) {
-        const item = new WhatCableDetailCardItem(this._isDarkMode()
-            ? 'whatcable-detail-card-dark'
-            : 'whatcable-detail-card-light', `${dev.headline} details`);
+        const item = new WhatCableDetailCardItem(`${dev.headline} details`);
         const card = item.card;
 
         if (dev.subtitle)
@@ -548,7 +539,6 @@ class WhatCableIndicator extends PanelMenu.Button {
         }
         this._settingsChangedIds = null;
         this._settings = null;
-        this._interfaceSettings = null;
         super.destroy();
     }
 });
