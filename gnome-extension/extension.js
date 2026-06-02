@@ -114,7 +114,7 @@ async function readBuildTime(extensionPath, cancellable) {
 const WhatCableIndicator = GObject.registerClass(
 class WhatCableIndicator extends PanelMenu.Button {
     _init(extensionPath, settings) {
-        super._init(0.0, 'WhatCable');
+        super._init(0.5, 'WhatCable');
         this._disposed = false;
         this._inFlight = false;
         this._iconInFlight = false;
