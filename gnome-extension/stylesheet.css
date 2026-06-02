@@ -11,6 +11,82 @@
     font-style: italic;
 }
 
+.whatcable-card-menu-item {
+    padding: 0;
+    color: inherit;
+    background-color: transparent !important;
+}
+
+.whatcable-card-menu-item:insensitive {
+    color: inherit !important;
+    background-color: transparent !important;
+}
+
+.popup-sub-menu .whatcable-card-menu-item:insensitive {
+    color: inherit !important;
+    background-color: transparent !important;
+}
+
+/* The grey submenu background lives on the ScrollView that carries
+   'popup-sub-menu'. Neutralize it so our content is the only surface. */
+.popup-sub-menu.whatcable-submenu {
+    background-color: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    margin: 0;
+    padding: 0;
+}
+
+/* An expanded PopupSubMenuMenuItem gains :checked/:open, which Yaru renders as
+   a grey block. Keep the open header looking like a normal row so only the
+   content below stands out, the way the Quick Settings Bluetooth menu does. */
+.whatcable-submenu-header:checked {
+    background-color: transparent !important;
+    border-radius: 12px !important;
+}
+
+.whatcable-submenu-header:checked:hover,
+.whatcable-submenu-header:checked:focus {
+    background-color: rgba(127, 127, 127, 0.15);
+}
+
+.whatcable-detail-card {
+    border-radius: 18px;
+    margin: 2px 0 8px;
+    padding: 12px 14px;
+    spacing: 2px;
+}
+
+.whatcable-detail-card-light {
+    color: #222226;
+    background-color: #fafafb;
+    border: 1px solid rgba(34, 34, 38, 0.08);
+}
+
+.whatcable-detail-card-dark {
+    color: inherit;
+    background-color: transparent;
+    border: none;
+}
+
+.whatcable-detail-card-subtitle {
+    font-style: italic;
+    padding-bottom: 8px;
+}
+
+.whatcable-detail-line {
+    padding-top: 3px;
+}
+
+.whatcable-detail-muted {
+    opacity: 0.68;
+}
+
+.whatcable-detail-section-header {
+    padding-top: 10px;
+    padding-bottom: 2px;
+}
+
 .whatcable-section-header {
     font-weight: bold;
 }

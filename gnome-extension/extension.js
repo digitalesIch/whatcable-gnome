@@ -8,6 +8,7 @@ import St from 'gi://St';
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import Clutter from 'gi://Clutter';
+import Atk from 'gi://Atk';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -94,6 +95,44 @@ function detailLines(group, skipKeys = []) {
     return lines;
 }
 
+const WhatCableDetailCardItem = GObject.registerClass(
+class WhatCableDetailCardItem extends PopupMenu.PopupBaseMenuItem {
+    _init(cardStyleClass, accessibleName) {
+        super._init({
+            reactive: false,
+            activate: false,
+            hover: false,
+            can_focus: false,
+            style_class: 'whatcable-card-menu-item',
+        });
+
+        // This row is informational content inside an expanded submenu, not an action.
+        this.accessible_role = Atk.Role.PANEL;
+        this.accessible_name = accessibleName;
+        this.activate = function () {};
+
+        this.card = new St.BoxLayout({
+            vertical: true,
+            x_expand: true,
+            accessible_role: Atk.Role.PANEL,
+            accessible_name: accessibleName,
+            style_class: `whatcable-detail-card ${cardStyleClass}`,
+        });
+        this.add_child(this.card);
+    }
+});
+
+function addCardLabel(card, text, styleClasses = [], useMarkup = false) {
+    const label = new St.Label({
+        text,
+        x_expand: true,
+        style_class: styleClasses.join(' '),
+    });
+    label.clutter_text.set_use_markup(useMarkup);
+    card.add_child(label);
+    return label;
+}
+
 // Returns the buildinfo.json timestamp, or null when the file isn't there
 // (pack/install setups that skip `make buildinfo`). Any other failure —
 // permission denied, malformed JSON — propagates so it surfaces in the
@@ -122,6 +161,7 @@ class WhatCableIndicator extends PanelMenu.Button {
         this._buildTime = null;
         this._lastRefreshTime = null;
         this._settings = settings;
+        this._interfaceSettings = new Gio.Settings({schema_id: 'org.gnome.desktop.interface'});
         this._settingsChangedIds = [];
         this._lastDevices = null;
         this._iconTimerId = 0;
@@ -237,6 +277,7 @@ class WhatCableIndicator extends PanelMenu.Button {
         this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._debugMenu = new PopupMenu.PopupSubMenuMenuItem('Options');
+        this._neutralizeSubmenuChrome(this._debugMenu);
         this._buildTimeItem = new PopupMenu.PopupMenuItem('', {reactive: false});
         this._lastRefreshItem = new PopupMenu.PopupMenuItem('', {reactive: false});
         this._showEmptyPortsItem = this._bindStickySwitch(
@@ -250,6 +291,7 @@ class WhatCableIndicator extends PanelMenu.Button {
         this._debugMenu.menu.addMenuItem(this._showEmptyPortsItem);
         this._debugMenu.menu.addMenuItem(this._showInternalDevicesItem);
         this._debugMenu.menu.addMenuItem(this._showDetailsItem);
+        this._showDetailsItem.label.text = 'Show technical details';
 
         this._debugMenu.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Dump sysfs to log'));
         for (const [label, path] of [
@@ -332,6 +374,12 @@ class WhatCableIndicator extends PanelMenu.Button {
             this._showDevices(this._lastDevices);
     }
 
+    _isDarkMode() {
+        const colorScheme = this._interfaceSettings.get_string('color-scheme');
+        const gtkTheme = this._interfaceSettings.get_string('gtk-theme').toLowerCase();
+        return colorScheme === 'prefer-dark' || gtkTheme.includes('dark');
+    }
+
     _showDevices(devices) {
         this._lastDevices = devices;
 
@@ -380,38 +428,26 @@ class WhatCableIndicator extends PanelMenu.Button {
             this._devicesSection.addMenuItem(this._buildDeviceItem(dev));
     }
 
+    // Drop the theme's grey submenu chrome from a PopupSubMenuMenuItem. The
+    // 'popup-sub-menu' style class lives on the submenu's ScrollView
+    // (menu.actor), so the grey background is neutralized there. The header
+    // item gains ':checked'/':open' when expanded; tag it so the open header
+    // doesn't render as a grey block either. Used for both the device
+    // submenus (which hold a detail card) and the Options submenu, so the
+    // whole popup stays visually consistent.
+    _neutralizeSubmenuChrome(submenuItem) {
+        submenuItem.add_style_class_name('whatcable-submenu-header');
+        submenuItem.menu.actor.add_style_class_name('whatcable-submenu');
+    }
+
     _buildDeviceItem(dev) {
         const item = new PopupMenu.PopupSubMenuMenuItem(dev.headline);
+        this._neutralizeSubmenuChrome(item);
         // Pango markup is opt-in per device. device-summary uses it to color
         // pieces of the typec headline (charging-green wattage, warning-amber
         // name) without splitting the label into multiple actors.
         if (dev.headlineMarkup)
             item.label.clutter_text.set_use_markup(true);
-
-        if (dev.subtitle) {
-            const sub = new PopupMenu.PopupMenuItem(dev.subtitle, {reactive: false});
-            sub.label.style_class = 'whatcable-subtitle';
-            item.menu.addMenuItem(sub);
-        }
-
-        for (const bullet of dev.bullets ?? []) {
-            const b = new PopupMenu.PopupMenuItem(`• ${bullet}`, {reactive: false});
-            item.menu.addMenuItem(b);
-        }
-
-        if (dev.charging?.summary) {
-            // Same emoji-driven convention as bullets: ⚠ for warnings, ✓ for
-            // healthy info. Detail row indents so it reads as a follow-on.
-            const prefix = dev.charging.isWarning ? '⚠' : '✓';
-            const c = new PopupMenu.PopupMenuItem(
-                `• ${prefix} ${dev.charging.summary}`, {reactive: false});
-            item.menu.addMenuItem(c);
-            if (dev.charging.detail) {
-                const d = new PopupMenu.PopupMenuItem(
-                    `    ${dev.charging.detail}`, {reactive: false});
-                item.menu.addMenuItem(d);
-            }
-        }
 
         // Charger profiles main section: just the highest-power PDO. Active /
         // negotiated-PDO information lives in Details — the kernel doesn't
@@ -421,22 +457,47 @@ class WhatCableIndicator extends PanelMenu.Button {
         const maxIdx = pdos.length > 0
             ? pdos.reduce((m, p, i) => p.powerMW > pdos[m].powerMW ? i : m, 0)
             : -1;
-        if (maxIdx >= 0) {
-            const p = new PopupMenu.PopupMenuItem(
-                `• ${formatPdoRow(pdos[maxIdx])}  ◀ max`, {reactive: false});
-            item.menu.addMenuItem(p);
-        }
 
-        if (this._settings.get_boolean('show-details'))
-            this._appendDetails(item, dev, pdos, maxIdx);
+        item.menu.addMenuItem(this._buildDeviceCard(dev, pdos, maxIdx));
 
         return item;
     }
 
-    _appendDetails(parent, dev, pdos, featuredIdx) {
+    _buildDeviceCard(dev, pdos, featuredIdx) {
+        const item = new WhatCableDetailCardItem(this._isDarkMode()
+            ? 'whatcable-detail-card-dark'
+            : 'whatcable-detail-card-light', `${dev.headline} details`);
+        const card = item.card;
+
+        if (dev.subtitle)
+            addCardLabel(card, dev.subtitle,
+                ['whatcable-detail-card-subtitle', 'whatcable-detail-muted']);
+
+        for (const bullet of dev.bullets ?? [])
+            addCardLabel(card, bullet, ['whatcable-detail-line']);
+
+        if (dev.charging?.summary) {
+            const prefix = dev.charging.isWarning ? '⚠' : '✓';
+            addCardLabel(card, `${prefix} ${dev.charging.summary}`,
+                ['whatcable-detail-line']);
+            if (dev.charging.detail)
+                addCardLabel(card, dev.charging.detail,
+                    ['whatcable-detail-line', 'whatcable-detail-muted']);
+        }
+
+        if (featuredIdx >= 0)
+            addCardLabel(card, `${formatPdoRow(pdos[featuredIdx])}  ◀ max`,
+                ['whatcable-detail-line']);
+
+        if (this._settings.get_boolean('show-details'))
+            this._appendDetails(card, dev, pdos, featuredIdx);
+
+        return item;
+    }
+
+    _appendDetails(card, dev, pdos, featuredIdx) {
         // Surface the structured groups produced by device-summary.js as an
-        // inline "Details" section. Nested PopupSubMenuMenuItems don't survive
-        // activate-bubbling inside another submenu, so render flat.
+        // inline "Details" section inside the device card.
         const sections = [];
         if (dev.typec)         sections.push(['Type-C', dev.typec, ['port', 'connected']]);
         if (dev.usb)           sections.push(['USB', dev.usb, []]);
@@ -448,17 +509,13 @@ class WhatCableIndicator extends PanelMenu.Button {
 
         if (sections.length === 0 && extraPdos.length === 0) return;
 
-        parent.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem('Details'));
-
         const addLines = (header, lines) => {
             if (lines.length === 0) return;
-            const h = new PopupMenu.PopupMenuItem(header, {reactive: false});
-            h.label.style_class = 'whatcable-section-header';
-            parent.menu.addMenuItem(h);
-            for (const line of lines) {
-                const m = new PopupMenu.PopupMenuItem(`  ${line}`, {reactive: false});
-                parent.menu.addMenuItem(m);
-            }
+            addCardLabel(card, header,
+                ['whatcable-detail-section-header', 'whatcable-section-header']);
+            for (const line of lines)
+                addCardLabel(card, line,
+                    ['whatcable-detail-line', 'whatcable-detail-muted']);
         };
 
         for (const [name, data, skip] of sections)
@@ -491,6 +548,7 @@ class WhatCableIndicator extends PanelMenu.Button {
         }
         this._settingsChangedIds = null;
         this._settings = null;
+        this._interfaceSettings = null;
         super.destroy();
     }
 });
