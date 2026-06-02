@@ -50,23 +50,16 @@
     background-color: rgba(127, 127, 127, 0.15);
 }
 
+/* Keep the card transparent in both light and dark, so it always matches the
+   surrounding menu and the Options submenu and never hard-codes theme colors.
+   The padding/spacing is what visually groups the device's detail lines. */
 .whatcable-detail-card {
     border-radius: 18px;
     margin: 2px 0 8px;
-    padding: 12px 14px;
+    padding: 8px 0 4px;
     spacing: 2px;
-}
-
-.whatcable-detail-card-light {
-    color: #222226;
-    background-color: #fafafb;
-    border: 1px solid rgba(34, 34, 38, 0.08);
-}
-
-.whatcable-detail-card-dark {
     color: inherit;
     background-color: transparent;
-    border: none;
 }
 
 .whatcable-detail-card-subtitle {
